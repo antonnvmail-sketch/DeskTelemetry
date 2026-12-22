@@ -1,0 +1,11 @@
+Package: desktelemetry
+Version: 0.1.1-1
+Section: utils
+Priority: optional
+Architecture: all
+Maintainer: Anton Volkov <contact@justmade.su>
+Homepage: https://justmade.su/
+Depends: python3 (>= 3.11), python3-yaml (>= 6), python3-psutil (>= 5.9.8), python3-gi, adwaita-icon-theme, gir1.2-gtk-4.0, gir1.2-adw-1 (>= 1.5), conky-all, x11-utils, x11-xserver-utils, xwayland, fonts-dejavu-core, fonts-dejavu-mono, libx11-6
+Suggests: openssh-client, syncthing
+Description: Desktop monitoring panel for GNOME and Cinnamon
+ Display system metrics, weather, SSH servers and Syncthing folders.

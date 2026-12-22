@@ -1,0 +1,22 @@
+# Черновая независимая тема DeskTelemetry. Не конфиг Conky.
+schema_version: 1
+name: dark
+font:
+  family: sans-serif
+  size_pt: 11
+  heading_size_pt: 13
+colors:
+  background: "#101820"
+  panel: "#17232D"
+  text: "#E9F0F3"
+  muted: "#94A4B2"
+  accent: "#5CC8BA"
+  ok: "#68CF8A"
+  warning: "#F0C36A"
+  critical: "#F27878"
+  stale: "#9CA3AF"
+layout:
+  padding_px: 12
+  block_gap_px: 12
+  line_gap_px: 4
+  opacity: 0.90

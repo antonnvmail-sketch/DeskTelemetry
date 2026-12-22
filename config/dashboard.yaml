@@ -1,0 +1,49 @@
+schema_version: 1
+dashboard:
+  title: DeskTelemetry
+  logo: none
+  position: left
+  width_px: 0 # Автоматическая ширина по содержимому.
+  gap_x_px: auto # Или отступ в пикселях.
+  gap_y_px: auto
+  theme: theme-dark.yaml
+  renderer: conky
+  refresh_seconds: 2
+
+# Порядок списка задаёт порядок блоков.
+modules:
+  - id: clock
+    enabled: true
+    interval_seconds: 1
+  - id: system
+    enabled: true
+    interval_seconds: 5
+    autodetect: true
+    fields: [cpu, memory, disks, temperature, os, uptime]
+  - id: network
+    enabled: true
+    interval_seconds: 5
+    interfaces: auto
+  - id: weather
+    enabled: false # Для опроса Open-Meteo включить в локальном профиле.
+    interval_seconds: 900
+    locations:
+      - {enabled: false}
+      - {enabled: false}
+      - {enabled: false}
+      - {enabled: false}
+      - {enabled: false}
+  - id: syncthing
+    enabled: false
+    interval_seconds: 30
+    endpoint: http://127.0.0.1:8384
+    api_key_env: DESKTELEMETRY_SYNCTHING_API_KEY
+    folders: []
+  - id: servers
+    enabled: false
+    interval_seconds: 60
+    timeout_seconds: 8
+    targets: []
+settings:
+  language: ru
+  autostart: false
