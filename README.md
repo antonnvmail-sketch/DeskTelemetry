@@ -60,4 +60,4 @@ Run `./packaging/build.sh` and then `./packaging/test.sh` with runtime dependenc
 
 I built DeskTelemetry to keep an eye on my computer and servers. Over time, I wanted to share it with other Linux users. It is free of charge, with no advertising, subscriptions or paid features. Suggestions and bug reports are welcome. Please redact personal details from screenshots.
 
-Anton Volkov · [justmade.su](https://justmade.su/)
+Anton Volkov · [justmade.su](https://justmade.su/) · [contact@justmade.su](mailto:contact@justmade.su)
