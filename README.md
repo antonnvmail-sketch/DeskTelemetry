@@ -16,7 +16,7 @@ Set a dashboard section name on each tab (up to 22 characters). Clear the field 
 
 With a peer selected, the date records the last check when both sides reported full completion. It can advance without file transfers and remains visible offline after the first confirmation. Without a peer, the time comes from Syncthing’s last file statistics when available.
 
-Enable **Sync** per folder to request a scan of an active folder. Scans preserve pause settings. Legacy Thunderbird archive profiles use a separate queued action when the local helpers `~/.local/bin/thunderbird-archive-ssh` and `~/.local/bin/thunderbird-archive-sync` are installed separately. It checks that Thunderbird is closed and the archive is paused.
+Enable **Sync** per folder to request a scan of an active folder. Scans preserve pause settings.
 
 ## Compatibility
 
