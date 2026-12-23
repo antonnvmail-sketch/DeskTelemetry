@@ -265,6 +265,7 @@ def prepare_config(config: dict, directory: Path, *, watch: bool, layout: bool) 
     if "system" in signatures:
         signatures["system"] += (disks,)
     display = {
+        "section_titles": settings.get("section_titles", {}),
         "visibility": visibility,
         "language": settings.get("language", "legacy"),
         "unit": settings.get("temperature_unit", "C"),
@@ -347,7 +348,7 @@ def collect(
             updated = True
 
         if updated or not watch or (output is not None and monotonic() - last_write >= 2):
-            text = panel_text(snapshot, **plan.display) if format_name == "panel" else json.dumps(
+            text = panel_text(snapshot, styled=output is not None, **plan.display) if format_name == "panel" else json.dumps(
                 snapshot, ensure_ascii=False, indent=None if watch and output is None else 2
             )
             write_snapshot(text, output)

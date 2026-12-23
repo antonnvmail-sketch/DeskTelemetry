@@ -54,9 +54,21 @@ function weather_values(today_value, tomorrow_value, today_chars, tomorrow_chars
     next
 }
 
-$0 == "СИСТЕМА" || $0 == "SYSTEM" || $0 == "WEATHER" || $0 == "VPS" || $0 == "SYNCTHING" || $0 == "ПОГОДА" {
-    in_weather = $0 == "ПОГОДА" || $0 == "WEATHER"
+/^@section:(system|weather|syncthing|servers)\t/ {
+    in_weather = $0 ~ /^@section:weather\t/
+    sub(/^[^\t]*\t/, "")
     print "${voffset 4}${color1}" section $0 body "${color}"
+    next
+}
+
+/^@sync:[a-f0-9]+\t/ {
+    sub(/^[^\t]*\t/, "")
+    sub(/\[Sync\]$/, sprintf("${goto %d}${color1}[Sync]${color}", padding + 2 + 27 * mono_width))
+}
+
+/^◌ / {
+    sub(/^◌ /, "${color7}○${color} ")
+    print
     next
 }
 

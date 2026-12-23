@@ -1,15 +1,17 @@
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")/.."
+suite="$PWD/packaging/test-dashboard.py"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 export GDK_BACKEND=${GDK_BACKEND:-wayland}
 export HOME=$tmp XDG_CONFIG_HOME=$tmp/config XDG_RUNTIME_DIR=$tmp/run XDG_CACHE_HOME=$tmp/cache
 mkdir -p -m700 "$XDG_RUNTIME_DIR"
-dpkg-deb -x dist/desktelemetry_0.1.1-1_all.deb "$tmp/root"
+dpkg-deb -x dist/0.1.3/desktelemetry_0.1.3_all.deb "$tmp/root"
 desktop-file-validate "$tmp"/root/{usr/share/applications,etc/xdg/autostart}/*.desktop
 cd "$tmp/root/usr/share/desktelemetry"
 export PYTHONPATH=$PWD/src
+/usr/bin/python3 -B "$suite"
 for file in scripts/*.sh; do bash -n "$file"; done
 scripts/run-panel.sh --autostart
 test ! -f "$XDG_CONFIG_HOME/desktelemetry/config.yaml"
@@ -64,6 +66,14 @@ if Gtk.init_check() and __import__('gi.repository.Gdk',fromlist=['Display']).Dis
     w=SettingsWindow(app,p)
     assert len(w.metrics)==7 and len(w.forms["weather"].items)==5
     assert w.draft()==w.settings
+    w.appearance.section.set_text("System!")
+    w.forms["weather"].section.set_text("Прогноз")
+    sync=w.forms["syncthing"]
+    sync.add_item({"name":"Photos"})
+    sync.items[-1][2]["sync"].set_active(True)
+    draft=w.draft()
+    assert draft["section_titles"]=={"system":"System!","weather":"Прогноз"}
+    assert draft["modules"]["syncthing"]["sync_buttons"]==["Photos"]
     assert w.autostart.get_title() == "Запускать при входе в систему"
     from unittest.mock import patch
     from types import SimpleNamespace

@@ -2,31 +2,42 @@
 
 **Created for myself. Available to everyone.** · [Русский](README.ru.md)
 
-**0.1.1-1 · Test build**
+**0.1.3 · First public release**
 
 A compact Linux desktop dashboard built with Python and Conky. The default view shows the clock, CPU usage and temperature when available, RAM, disk usage, uptime and network traffic. Local metrics work offline.
+
+On first launch, DeskTelemetry automatically uses Russian if your system language is Russian and English otherwise. You can change the language in Settings. Updates keep your choice.
+
+### Changes in 0.1.3
+
+During transfers, each folder shows Syncthing completion, for example “Syncing 67%”. With a peer selected, the lower of the two percentages is shown. Otherwise only local completion is shown. “Checking” indicates pending operations after all bytes have arrived.
+
+Set a dashboard section name on each tab (up to 22 characters). Clear the field to restore its default. CPU Temp, Uptime, Download and Upload stay in English.
+
+With a peer selected, the date records the last check when both sides reported full completion. It can advance without file transfers and remains visible offline after the first confirmation. Without a peer, the time comes from Syncthing’s last file statistics when available.
+
+Enable **Sync** per folder to request a scan of an active folder. Scans preserve pause settings. Legacy Thunderbird archive profiles use a separate queued action when the local helpers `~/.local/bin/thunderbird-archive-ssh` and `~/.local/bin/thunderbird-archive-sync` are installed separately. It checks that Thunderbird is closed and the archive is paused.
 
 ## Compatibility
 
 | Desktop | Observations from the test builds |
 |---|---|
-| Debian 13 GNOME | Original development environment. Packaged build pending verification. |
-| Linux Mint Cinnamon | Settings, weather and login startup worked after restarting the VM. |
-| Ubuntu GNOME | Update with APT. The meters have square ends. |
-| Zorin OS 18 | Desktop Icons can block the gear. Open DeskTelemetry Settings from the application menu. |
+| Debian 13.8 GNOME (Wayland) | Clean APT install of 0.1.1-2. Login startup after reboot, English first launch, Settings via the gear, weather, localhost SSH and local Syncthing status verified. |
+| Linux Mint 22.3 Cinnamon (X11) | APT upgrade from 0.1.1-1 preserved settings. |
+| Ubuntu 26.04.1 LTS GNOME (Wayland) | APT upgrade from 0.1.1-1 preserved settings. Meters have square ends. |
+| Zorin OS 18.2 GNOME (Wayland) | The gear works with Desktop Icons enabled. A maximized browser covers the panel. |
 
-SSH and Syncthing still need verification across these systems.
+On Zorin OS, Ubuntu and Linux Mint, 0.1.1-2 passed login startup, Settings, five-city weather, localhost SSH recovery and Syncthing folder tests. File transfers used temporary SSH tunnels. [Test report in Russian](docs/TESTING_2026-12-23.md)
 
-## Install the test build
+## Installation
 
-Save the package and SHA256SUMS in the same directory. Run these commands there.
+Save [the DEB package](https://github.com/antonnvmail-sketch/DeskTelemetry/releases/download/v0.1.3/desktelemetry_0.1.3_all.deb) and [SHA256SUMS](https://github.com/antonnvmail-sketch/DeskTelemetry/releases/download/v0.1.3/SHA256SUMS) in the same directory. Run these commands there.
 
 ```bash
-sha256sum -c SHA256SUMS
-sudo apt install ./desktelemetry_0.1.1-1_all.deb
+sha256sum -c SHA256SUMS && sudo apt install ./desktelemetry_0.1.3_all.deb
 ```
 
-APT installs required dependencies including Conky. Launch **DeskTelemetry** from the application menu. Click the gear or open **DeskTelemetry Settings**. Both use the same profile. To switch from Russian, open **Система → Язык**, select English and click **Применить**.
+APT installs required dependencies including Conky. Launch **DeskTelemetry** from the application menu. Click the gear or open **DeskTelemetry Settings**. Both use the same profile. To change the language, open **System → Display → Language** and click **Apply**.
 
 ## Choose what to display
 
@@ -43,7 +54,7 @@ Install the newer DEB using its filename. To uninstall, run `sudo apt remove des
 
 ## Build and test
 
-Run `./packaging/build.sh` and then `./packaging/test.sh` with runtime dependencies and desktop-file-utils installed. Packages and checksums appear in dist/. Tests use a temporary profile.
+Run `./packaging/build.sh` and then `./packaging/test.sh` with runtime dependencies and desktop-file-utils installed. Packages and checksums appear in dist/0.1.3/. Tests use a temporary profile.
 
 ## About
 

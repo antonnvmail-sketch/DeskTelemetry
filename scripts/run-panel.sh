@@ -95,6 +95,13 @@ while [[ ! -f $snapshot ]]; do
     sleep 0.1
 done
 
+# Zorin Desktop Icons can intercept clicks on windows in the below layer.
+export DESKTELEMETRY_WINDOW_LAYER=below
+if [[ ${XDG_SESSION_TYPE:-} == wayland && -r /etc/os-release ]] &&
+    ( . /etc/os-release && [[ ${ID:-} == zorin ]] ); then
+    export DESKTELEMETRY_WINDOW_LAYER=normal
+fi
+
 start_renderer() {
     local logo title logo_file=
     IFS= read -r header_state < "$appearance"
@@ -121,8 +128,8 @@ start_renderer() {
 
     if [[ ${DISPLAY:-} && -x /usr/bin/xwininfo ]]; then
         scale=$(LC_ALL=C awk -v size="$body_size" -v dpi="$meter_dpi" 'BEGIN {print size * dpi / (11 * 96)}')
-        /usr/bin/python3 -B scripts/conky-sync-input.py "$scale" "$padding" \
-            "$window_title" "$PWD/scripts/run-settings.sh" "$config" &
+        PYTHONPATH=src /usr/bin/python3 -B scripts/conky-sync-input.py "$scale" "$padding" \
+            "$window_title" "$PWD/scripts/run-settings.sh" "$config" "$snapshot" &
         sync_input_pid=$!
     fi
 }

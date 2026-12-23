@@ -113,7 +113,7 @@ class SettingsWindow(Adw.ApplicationWindow):
         general.add(self.autostart)
         system.add(general)
         about = Adw.PreferencesGroup(title=self.t("О программе", "About"))
-        about.add(Adw.ActionRow(title="DeskTelemetry 0.1.1-1", subtitle=self.t(
+        about.add(Adw.ActionRow(title="DeskTelemetry 0.1.3", subtitle=self.t(
             "Создано для себя. Доступно каждому.", "Created for myself. Available to everyone.")))
         system.add(about)
 
@@ -124,6 +124,7 @@ class SettingsWindow(Adw.ApplicationWindow):
         ):
             module = modules.get(key, {})
             form = WeatherForm(module, self.t) if key == "weather" else ModuleForm(key, module, self.t)
+            form.section.set_text(self.settings.get("section_titles", {}).get(key, ""))
             self.forms[key] = form
             tab = self.stack.add_titled(form.page, key, self.t(ru, en))
             tab.set_icon_name({"weather": "weather-clear-symbolic", "syncthing": "folder-symbolic",
@@ -158,6 +159,10 @@ class SettingsWindow(Adw.ApplicationWindow):
 
     def draft(self):
         result = deepcopy(self.settings)
+        sections = {"system": self.appearance.section, **{k: f.section for k, f in self.forms.items()}}
+        titles = {k: row.get_text().strip() for k, row in sections.items() if row.get_text().strip()}
+        if titles or "section_titles" in result:
+            result["section_titles"] = titles
         result["autostart"] = self.autostart.get_active()
         appearance = self.appearance.changes()
         if appearance:

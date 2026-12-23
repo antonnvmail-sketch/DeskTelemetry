@@ -28,6 +28,7 @@ class WeatherForm:
                                     active=module.get("enabled", False))
         group.add(Adw.ActionRow(title="Open-Meteo · CC BY 4.0", subtitle=self.t("Включите город и укажите координаты. Они передаются Open-Meteo.", "Enable a city and enter coordinates. These are sent to Open-Meteo.")))
         group.add(self.toggle)
+        self.section = entry(group, self.t("Название раздела", "Section name"), "")
 
         cities = Adw.PreferencesGroup(title=self.t("Города", "Cities"))
         self.page.add(cities)
@@ -85,6 +86,10 @@ class ModuleForm:
         self.toggle = Adw.SwitchRow(title=self.t("Показывать на дашборде", "Show on dashboard"),
                                     active=module.get("enabled", False))
         self.group.add(self.toggle)
+        self.section = entry(self.group, self.t("Название раздела", "Section name"), "")
+        self.sync_buttons = module.get("sync_buttons", [])
+        if "sync_buttons" not in module and module.get("archive_status_file"):
+            self.sync_buttons = ["thunderbird-archive"]
         self.fields = {}
         self.items = []
         if key == "syncthing":
@@ -122,6 +127,16 @@ class ModuleForm:
         group = Adw.PreferencesGroup()
         rows = {key: entry(group, self.t(ru, en), source.get(key))
                 for key, ru, en, _convert in self.item_fields}
+        if self.key == "syncthing":
+            toggle = Adw.SwitchRow(title=self.t("Показывать кнопку Sync", "Show Sync button"),
+                                   active=source.get("name") in self.sync_buttons)
+            toggle.set_subtitle(self.t("Проверить изменения в папке. Пауза не снимается.",
+                                       "Scan the folder for changes. Paused folders stay paused."))
+            if source.get("name") == "thunderbird-archive":
+                toggle.set_subtitle(self.t("Для архива нужны локальные сценарии Thunderbird и закрытая почта.",
+                                           "Requires local archive helpers and Thunderbird to be closed."))
+            group.add(toggle)
+            rows["sync"] = toggle
         item = (group, source, rows)
         self.items.append(item)
         remove = Gtk.Button(label=self.t("Удалить", "Remove"), halign=Gtk.Align.END)
@@ -153,5 +168,8 @@ class ModuleForm:
             if self.key == "servers":
                 item.setdefault("host", None)
             items.append(item.get("name") or "" if self.key == "syncthing" else item)
+        if self.key == "syncthing":
+            result["sync_buttons"] = [name for name, (_, _, rows) in zip(items, self.items)
+                                      if rows["sync"].get_active() and name]
         result[self.list_key] = items
         return result

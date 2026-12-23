@@ -49,6 +49,9 @@ class AppearanceForm:
         self.file_row.add_prefix(self.preview)
         self.file_row.add_suffix(self.choose)
         self.group.add(self.title)
+        self.section = Adw.EntryRow(title=t("Название раздела", "Section name"),
+                                    text=window.settings.get("section_titles", {}).get("system", ""))
+        self.group.add(self.section)
         self.group.add(self.logos)
         self.group.add(self.file_row)
         self.logos.connect("notify::selected", lambda *_: self.update_preview())

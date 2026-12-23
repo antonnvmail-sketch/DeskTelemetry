@@ -1,5 +1,8 @@
 from datetime import datetime
 import json
+import hashlib
+from .live_profile import atomic_write
+import subprocess
 import os
 from pathlib import Path
 import re
@@ -35,6 +38,9 @@ def syncthing_collector(config: dict, directory: Path):
         not isinstance(name, str) or not name.strip() or not name.isprintable() for name in names
     ) or len(set(names)) != len(names):
         raise ValueError(f"{field}.folders: укажите список уникальных имён или ID папок")
+    buttons = module.get("sync_buttons", ["thunderbird-archive"] if module.get("archive_status_file") else [])
+    if not isinstance(buttons, list) or not all(isinstance(b, str) for b in buttons):
+        raise ValueError("sync_buttons: expected folder names")
     peer = module.get("peer")
     if peer is not None and (not isinstance(peer, str) or not peer.strip() or not peer.isprintable()):
         raise ValueError(f"{field}.peer: укажите имя или ID устройства")
@@ -52,7 +58,7 @@ def syncthing_collector(config: dict, directory: Path):
         raise ValueError(f"{field}.api_key_config: не удалось развернуть путь") from error
     api = build_opener(ProxyHandler({}), NoRedirect())
 
-    def collect():
+    def collect(action=None):
         key = os.getenv(key_env)
         if not key and key_path is not None:
             try:
@@ -62,12 +68,14 @@ def syncthing_collector(config: dict, directory: Path):
         if not key or not key.isascii() or not key.isprintable():
             return {"reason": "API key unavailable"}
 
-        def get(path, **query):
+        def get(path, *, scan=False, **query):
             url = endpoint.rstrip("/") + "/rest/" + path
             if query:
                 url += "?" + urlencode(query)
-            request = Request(url, headers={"X-API-Key": key}, method="GET")
-            with api.open(request, timeout=2) as result:
+            request = Request(url, headers={"X-API-Key": key}, method="POST" if scan else "GET")
+            with api.open(request, timeout=30 if scan else 2) as result:
+                if scan:
+                    return {"scanned": True}
                 return json.load(result)
 
         try:
@@ -82,11 +90,39 @@ def syncthing_collector(config: dict, directory: Path):
                 connections = get("system/connections")["connections"]
                 connected = connections.get(device, {}).get("connected") is True
 
-            results = [
-                {"name": name, "state": folder_state(get, folders, name, device, connected)}
-                for name in names
-            ]
-            if any(result["state"] == "Synced" for result in results):
+            results = []
+            for name in names:
+                folder = find_item(folders, name, "id", "label")
+                ident = folder.get("id") if folder else None
+                archive = name == "thunderbird-archive" or ident == "thunderbird-archive"
+                shared = bool(folder and (not device or any(
+                    d.get("deviceID") == device for d in folder.get("devices", []))))
+                token = digest(endpoint, device, ident, name) if shared and ident and name in buttons else None
+                if action is not None:
+                    if token != action:
+                        continue
+                    if archive:
+                        if not folder.get("paused") or not archive_ready():
+                            return {"reason": "Archive unavailable"}
+                        return {"archive": True}
+                    if folder.get("paused"):
+                        return {"reason": "Paused"}
+                    return get("db/scan", folder=ident, scan=True)
+                state, progress = folder_state(get, folders, name, device, connected)
+                result = {"name": "Thunderbird" if archive else name, "state": state}
+                if progress is not None:
+                    result["progress"] = progress
+                if token and ((archive and state == "Paused" and archive_ready()) or
+                              (not archive and state in ("Synced", "Syncing", "Peer offline"))):
+                    result["button"] = token
+                if device and shared and state in ("Synced", "Peer offline"):
+                    stamp = confirmation(endpoint, device, ident, state == "Synced")
+                    if stamp:
+                        result["confirmed_at"] = stamp
+                results.append(result)
+            if action is not None:
+                return {"reason": "Folder unavailable"}
+            if not device and any(result["state"] == "Synced" for result in results):
                 add_last_synced_times(get, folders, results)
             return {"folders": results}
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
@@ -123,36 +159,106 @@ def find_item(items: list[dict], value: str, identifier: str, label: str) -> dic
     return labels[0] if len(labels) == 1 else None
 
 
-def folder_state(get, folders, label, device, connected) -> str:
+def folder_state(get, folders, label, device, connected) -> tuple[str, int | None]:
     folder = find_item(folders, label, "id", "label")
     if folder is None:
-        return "Unavailable"
+        return "Unavailable", None
     if folder.get("paused"):
-        return "Paused"
+        return "Paused", None
     if device is not None:
         if not any(item.get("deviceID") == device for item in folder.get("devices", [])):
-            return "Not shared"
+            return "Not shared", None
         if not connected:
-            return "Peer offline"
+            return "Peer offline", None
     try:
         local = get("db/completion", folder=folder["id"])
         remote = get("db/completion", folder=folder["id"], device=device) if device else None
     except HTTPError:
-        return "Unavailable"
+        return "Unavailable", None
+    if device and not isinstance(remote, dict):
+        return "Unavailable", None
     if remote is not None:
         state = remote.get("remoteState")
         if state == "paused":
-            return "Paused"
+            return "Paused", None
         if state == "notSharing":
-            return "Not shared"
+            return "Not shared", None
         if state != "valid":
-            return "Unavailable"
-    for sample in (local,) if remote is None else (local, remote):
-        completion = sample.get("completion")
-        if type(completion) not in (int, float) or not 0 <= completion <= 100:
-            return "Unavailable"
-        if completion != 100 or sample.get("needItems") != 0 or sample.get("needDeletes") != 0:
-            return "Syncing"
-    return "Synced"
+            return "Unavailable", None
+    samples = (local,) if remote is None else (local, remote)
+    # A completed local copy does not imply that the peer has caught up.
+    percentages = [sample.get("completion") for sample in samples]
+    if any(type(v) not in (int, float) or not 0 <= v <= 100 for v in percentages):
+        return "Unavailable", None
+    progress = min(percentages)
+    if progress < 100:
+        return "Syncing", int(progress)
+    if any(sample.get("needItems") != 0 or sample.get("needDeletes") != 0 for sample in samples):
+        return "Checking", None
+    if device:
+        status = get("db/status", folder=folder["id"])
+        if status.get("pullErrors") or status.get("invalid") or status.get("state") == "error":
+            return "Unavailable", None
+        if status.get("state") != "idle" or status.get("needTotalItems") or status.get("receiveOnlyTotalItems"):
+            return "Checking", None
+    return "Synced", None
 
 
+def digest(*parts):
+    return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
+
+
+def archive_ready():
+    return all(os.access(Path.home() / ".local/bin" / ("thunderbird-archive-" + suffix), os.X_OK)
+               for suffix in ("ssh", "sync"))
+
+
+def confirmation(endpoint, device, folder_id, complete):
+    """Last observed two-sided completion, recorded at most once per minute."""
+    root = Path(os.getenv("XDG_STATE_HOME") or Path.home() / ".local/state")
+    path = root / "desktelemetry" / "sync" / digest(endpoint.rstrip("/"), device, folder_id)
+    now = datetime.now().astimezone().replace(second=0, microsecond=0)
+    try:
+        saved = datetime.fromisoformat(path.read_text().strip())
+        if saved.tzinfo and saved <= now and (not complete or saved == now):
+            return saved.isoformat()
+    except (ValueError, OSError):
+        pass
+    if not complete:
+        return None
+    try:
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        atomic_write(path, now.isoformat().encode())
+    except OSError:
+        pass
+    return now.isoformat()
+
+
+def run_action(profile, token):
+    from .__main__ import parse_config
+    from .preferences import effective_profile
+    try:
+        config = effective_profile(parse_config(profile.read_text()))
+        module = next(m for m in config["modules"] if m["id"] == "syncthing")
+        if not module.get("enabled") or not re.fullmatch("[0-9a-f]{64}", token):
+            return
+        result = syncthing_collector(config, profile.parent)(action=token)
+        if result.get("archive"):
+            subprocess.run(["sh", "scripts/thunderbird-sync-click.sh"], check=True)
+            return
+        ru = config.get("settings", {}).get("language") == "ru"
+        if result.get("scanned"):
+            message = "Проверка папки завершена" if ru else "Folder scan completed"
+        else:
+            message = "Не удалось проверить папку" if ru else "Could not scan folder"
+    except (ValueError, OSError, StopIteration, KeyError, subprocess.SubprocessError):
+        message = "Sync unavailable"
+    try:
+        subprocess.run(["notify-send", "DeskTelemetry", message], check=False)
+    except FileNotFoundError:
+        print(message)
+
+
+if __name__ == "__main__":
+    import sys
+    run_action(Path(sys.argv[1]), sys.argv[2])

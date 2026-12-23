@@ -55,7 +55,7 @@ def temperature_text(value, unit, separator="") -> str:
 
 
 def system_lines(metrics: dict, visible, language: str, unit: str) -> list[str]:
-    labels = ("Температура CPU", "Аптайм") if language == "ru" else ("CPU temperature", "Uptime")
+    labels = ("CPU Temp", "Uptime")
     rows = []
     if visible("cpu"):
         rows.append(utilization_row("CPU", metrics["cpu_percent"]))
@@ -73,13 +73,13 @@ def system_lines(metrics: dict, visible, language: str, unit: str) -> list[str]:
         rows.append(metric_row(labels[0], temperature_text(metrics["cpu_temperature_celsius"], unit, " ")))
     if visible("uptime"):
         uptime = uptime_text(metrics["uptime_seconds"])
-        rows.append(metric_row(labels[1], uptime.replace("d ", " д. ") if language == "ru" else uptime))
+        rows.append(metric_row(labels[1], uptime))
     return [("SYSTEM" if language == "en" else "СИСТЕМА"), *rows] if rows else []
 
 
 def network_lines(metrics: dict, visible, language: str) -> list[str]:
     rows = []
-    labels = ("Приём", "Отдача") if language == "ru" else ("Download", "Upload")
+    labels = ("Download", "Upload")
     for field, count, label in zip(("download", "upload"), ("received_bytes", "sent_bytes"), labels):
         if visible(field):
             speed = field + "_bytes_per_second"
@@ -88,14 +88,19 @@ def network_lines(metrics: dict, visible, language: str) -> list[str]:
     return rows
 
 
-def panel_text(snapshot: dict, *, visibility=None, language="legacy", unit="C") -> str:
+def panel_text(snapshot: dict, *, section_titles=None, styled=False, visibility=None, language="legacy", unit="C") -> str:
     if not snapshot:
         return "Нет активных модулей" if language == "ru" else "No enabled modules"
 
     def visible(field):
         return visibility is None or visibility[field]
 
+    def heading(key, default):
+        title = (section_titles or {}).get(key, "").strip() or default
+        return f"@section:{key}\t{title}" if styled else title
+
     display = []
+    system_heading = False
     for module, entry in snapshot.items():
         if module in ("servers", "syncthing", "weather"):
             continue
@@ -118,24 +123,36 @@ def panel_text(snapshot: dict, *, visibility=None, language="legacy", unit="C") 
                     else f"{local_time.day} {MONTHS[local_time.month - 1]} {local_time.year}")
             display.append(metric_row(local_time.strftime("%H:%M:%S"), date))
         elif module == "system":
-            display.extend(system_lines(metrics, visible, language, unit))
+            rows = system_lines(metrics, visible, language, unit)
+            if rows:
+                rows[0] = heading("system", rows[0])
+                system_heading = True
+                display.extend(rows)
         elif module == "network":
-            display.extend(network_lines(metrics, visible, language))
+            rows = network_lines(metrics, visible, language)
+            if rows and not system_heading:
+                display.append(heading("system", "СИСТЕМА" if language == "ru" else "SYSTEM"))
+                system_heading = True
+            display.extend(rows)
 
     for module, render in (("syncthing", syncthing_lines), ("servers", server_lines), ("weather", weather_lines)):
         if module in snapshot:
             if display:
                 display.append("─" * ROW_WIDTH)
-            display.extend(render(snapshot[module], language, unit))
+            rows = (render(snapshot[module], language, unit, styled=styled) if module == "syncthing"
+                    else render(snapshot[module], language, unit))
+            rows[0] = heading(module, rows[0])
+            display.extend(rows)
     return "\n".join(display)
 
 
 def server_lines(entry: dict, language="legacy", _unit="C") -> list[str]:
+    title = "СЕРВЕРЫ" if language == "ru" else "SERVERS"
     if entry["status"] != "ok":
         message = "Waiting for data" if entry["status"] == "pending" else "Unavailable"
-        return ["VPS", {"Waiting for data": "Ожидание данных", "Unavailable": "Нет данных"}[message] if language == "ru" else message]
+        return [title, {"Waiting for data": "Ожидание данных", "Unavailable": "Нет данных"}[message] if language == "ru" else message]
 
-    lines = ["VPS"]
+    lines = [title]
     targets = entry["metrics"]["targets"]
     if any(target["status"] == "ok" for target in targets):
         lines.append(f"{'':15}{'CPU':>6}{'RAM':>6}{'Disk':>6}")
@@ -166,7 +183,7 @@ def server_lines(entry: dict, language="legacy", _unit="C") -> list[str]:
     return lines
 
 
-def syncthing_lines(entry: dict, language="legacy", _unit="C") -> list[str]:
+def syncthing_lines(entry: dict, language="legacy", _unit="C", *, styled=False) -> list[str]:
     if entry["status"] == "pending":
         return ["SYNCTHING", "Ожидание данных" if language == "ru" else "Waiting for data"]
     metrics = entry["metrics"]
@@ -181,18 +198,30 @@ def syncthing_lines(entry: dict, language="legacy", _unit="C") -> list[str]:
             "Synced": "●", "Verified": "●", "Syncing": "◐", "Paused": "◐",
             "Checking": "◐",
         }.get(state, "○")
+        if state == "Peer offline":
+            icon = "◌"
         name = folder["name"]
-        max_name = 15
-        if len(name) > max_name:
-            name = name[:max_name - 1] + "…"
-        label = f"{icon} {name}"
-        value = state
-        if state == "Synced" and folder.get("last_synced_file_at"):
+        button = folder.get("button")
+        value = RUSSIAN_STATUS.get(state, state) if language == "ru" else state
+        if state == "Syncing" and folder.get("progress") is not None:
+            value += f" {folder['progress']}%"
+        elif state in ("Synced", "Peer offline") and folder.get("confirmed_at"):
+            updated = datetime.fromisoformat(folder["confirmed_at"]).astimezone()
+            value = updated.strftime("%d.%m.%Y %H:%M")
+        elif state == "Peer offline":
+            value = "Нет истории" if language == "ru" else "No history"
+        elif state == "Synced" and folder.get("last_synced_file_at"):
             updated = datetime.fromisoformat(folder["last_synced_file_at"]).astimezone()
-            value = f"Updated {updated:%H:%M}"
-        if language == "ru":
-            value = RUSSIAN_STATUS.get(value, value.replace("Updated ", "Обновл. ").replace("Last ", "Дата "))
-        lines.append(metric_row(label, value))
+            value = updated.strftime("%d.%m.%Y %H:%M")
+        if button:
+            if state == "Peer offline" and not folder.get("confirmed_at"):
+                value = "—"
+            value += " [Sync]"
+        limit = max(4, min(15, ROW_WIDTH - len(value) - 3))
+        if len(name) > limit:
+            name = name[:limit - 1] + "…"
+        prefix = f"@sync:{button}\t" if styled and button else ""
+        lines.append(prefix + metric_row(f"{icon} {name}", value))
     return lines
 
 

@@ -6,7 +6,7 @@ SYSTEM_FIELDS = ("cpu", "ram", "disk", "cpu_temperature", "uptime")
 NETWORK_FIELDS = ("download", "upload")
 MODULE_FIELDS = {
     "weather": ("enabled", "locations"),
-    "syncthing": ("enabled", "endpoint", "peer", "folders", "api_key_config", "api_key_env"),
+    "syncthing": ("enabled", "endpoint", "peer", "folders", "sync_buttons", "api_key_config", "api_key_env"),
     "servers": ("enabled", "targets"),
 }
 
@@ -15,6 +15,13 @@ def preferences(config: dict) -> dict:
     settings = config.get("settings", {})
     if not isinstance(settings, dict):
         raise ValueError("settings: ожидается словарь")
+    titles = settings.get("section_titles", {})
+    if not isinstance(titles, dict) or any(
+        k not in ("system", "weather", "syncthing", "servers") or
+        not isinstance(v, str) or not v.isprintable() or "$" in v or len(v) > 22
+        for k, v in titles.items()
+    ):
+        raise ValueError("Название раздела / Section name: 1–22 символа / characters, без / no $")
     visibility = settings.get("visibility", {})
     if not isinstance(visibility, dict) or any(
         key not in SYSTEM_FIELDS + NETWORK_FIELDS or type(value) is not bool
