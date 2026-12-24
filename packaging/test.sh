@@ -7,7 +7,9 @@ trap 'rm -rf "$tmp"' EXIT
 export GDK_BACKEND=${GDK_BACKEND:-wayland}
 export HOME=$tmp XDG_CONFIG_HOME=$tmp/config XDG_RUNTIME_DIR=$tmp/run XDG_CACHE_HOME=$tmp/cache
 mkdir -p -m700 "$XDG_RUNTIME_DIR"
-dpkg-deb -x dist/0.1.3/desktelemetry_0.1.3_all.deb "$tmp/root"
+dpkg-deb -x dist/0.1.4/desktelemetry_0.1.4_all.deb "$tmp/root"
+cmp LICENSE "$tmp/root/usr/share/doc/desktelemetry/copyright"
+cmp LICENSE "$tmp/root/usr/share/doc/desktelemetry/LICENSE"
 desktop-file-validate "$tmp"/root/{usr/share/applications,etc/xdg/autostart}/*.desktop
 cd "$tmp/root/usr/share/desktelemetry"
 export PYTHONPATH=$PWD/src

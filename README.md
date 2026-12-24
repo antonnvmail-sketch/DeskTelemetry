@@ -2,11 +2,17 @@
 
 **Created for myself. Available to everyone.** · [Русский](README.ru.md)
 
-**0.1.3 · First public release**
+**DeskTelemetry 0.1.4**
 
 A compact Linux desktop dashboard built with Python and Conky. The default view shows the clock, CPU usage and temperature when available, RAM, disk usage, uptime and network traffic. Local metrics work offline.
 
 On first launch, DeskTelemetry automatically uses Russian if your system language is Russian and English otherwise. You can change the language in Settings. Updates keep your choice.
+
+### Changes in 0.1.4
+
+- The dashboard restarts the click handler if it exits, restoring access to settings through the gear icon.
+- Before confirming sync with a selected device, the dashboard checks whether files are still queued. If Syncthing reports 100% with files pending, the dashboard shows “Syncing” without a percentage. If the queue cannot be checked, it shows “Checking”.
+- The DEB package now includes the MIT license text.
 
 ### Changes in 0.1.3
 
@@ -31,10 +37,10 @@ On Zorin OS, Ubuntu and Linux Mint, 0.1.1-2 passed login startup, Settings, five
 
 ## Installation
 
-Save [the DEB package](https://github.com/antonnvmail-sketch/DeskTelemetry/releases/download/v0.1.3/desktelemetry_0.1.3_all.deb) and [SHA256SUMS](https://github.com/antonnvmail-sketch/DeskTelemetry/releases/download/v0.1.3/SHA256SUMS) in the same directory. Run these commands there.
+Save [the DEB package](https://github.com/antonnvmail-sketch/DeskTelemetry/releases/download/v0.1.4/desktelemetry_0.1.4_all.deb) and [SHA256SUMS](https://github.com/antonnvmail-sketch/DeskTelemetry/releases/download/v0.1.4/SHA256SUMS) in the same directory. Run these commands there.
 
 ```bash
-sha256sum -c SHA256SUMS && sudo apt install ./desktelemetry_0.1.3_all.deb
+sha256sum -c SHA256SUMS && sudo apt install ./desktelemetry_0.1.4_all.deb
 ```
 
 APT installs required dependencies including Conky. Launch **DeskTelemetry** from the application menu. Click the gear or open **DeskTelemetry Settings**. Both use the same profile. To change the language, open **System → Display → Language** and click **Apply**.
@@ -54,10 +60,14 @@ Install the newer DEB using its filename. To uninstall, run `sudo apt remove des
 
 ## Build and test
 
-Run `./packaging/build.sh` and then `./packaging/test.sh` with runtime dependencies and desktop-file-utils installed. Packages and checksums appear in dist/0.1.3/. Tests use a temporary profile.
+Run `./packaging/build.sh` and then `./packaging/test.sh` with runtime dependencies and desktop-file-utils installed. Packages and checksums appear in dist/0.1.4/. Tests use a temporary profile.
 
 ## About
 
 I built DeskTelemetry to keep an eye on my computer and servers. Over time, I wanted to share it with other Linux users. It is free of charge, with no advertising, subscriptions or paid features. Suggestions and bug reports are welcome. Please redact personal details from screenshots.
 
 Anton Volkov · [justmade.su](https://justmade.su/) · [contact@justmade.su](mailto:contact@justmade.su)
+
+## License
+
+DeskTelemetry is free and open source under the [MIT License](LICENSE). You can use, modify and redistribute it, including commercially. Include the copyright and permission notices with copies or substantial portions of the software.

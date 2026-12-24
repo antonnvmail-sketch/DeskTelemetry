@@ -1,4 +1,4 @@
-"""Offline regression tests for 0.1.3. No access to real Syncthing or Thunderbird."""
+"""Offline regression tests for DeskTelemetry. No access to real Syncthing or Thunderbird."""
 from io import BytesIO
 import json
 import os
@@ -19,6 +19,7 @@ remote = dict(remoteState="valid", completion=100, needItems=0, needDeletes=0)
 local = dict(completion=100, needItems=0, needDeletes=0)
 status = dict(state="idle")
 scans = []
+pending = {"files": []}
 
 
 class API:
@@ -29,6 +30,11 @@ class API:
             assert u.path == "/rest/db/scan"
             scans.append(query)
             return BytesIO()
+        if u.path == "/rest/db/remoteneed":
+            assert query == dict(folder=["f"], device=["phone"], page=["1"], perpage=["1"])
+            if isinstance(pending, Exception):
+                raise pending
+            return BytesIO(json.dumps(pending).encode())
         return BytesIO(json.dumps({
             "config/folders": [folder, archive],
             "config/devices": [dict(deviceID="phone", name="Huawei")],
@@ -72,6 +78,21 @@ with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, XDG_STATE_HOME
     status["pullErrors"] = 1
     assert read()()["folders"][0]["state"] == "Unavailable"
     status["pullErrors"] = 0
+    # Syncthing 1.29.5 reports 100% and zero needItems during the first upload.
+    remote.update(sequence=0, globalItems=1)
+    pending = {"files": [{"name": "out"}]}
+    metrics = read()()
+    assert metrics["folders"][0] == {"name": "Projects", "state": "Syncing"}
+    for lang, label in [("ru", "Обмен"), ("en", "Syncing")]:
+        line = panel_text(dict(syncthing=dict(status="ok", metrics=metrics)), language=lang).splitlines()[1]
+        assert label in line and "%" not in line
+    for pending in (None, {}, {"files": None}, {"files": "bad"}, TimeoutError()):
+        assert read()()["folders"][0] == {"name": "Projects", "state": "Checking"}
+    conn["connected"] = False
+    assert "confirmed_at" not in read()()["folders"][0]
+    conn["connected"] = True
+    pending = {"files": []}
+    remote["sequence"] = 1
     stamp = read()()["folders"][0]["confirmed_at"]
     conn["connected"] = False
     metrics = read()()

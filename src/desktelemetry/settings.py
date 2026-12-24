@@ -113,7 +113,7 @@ class SettingsWindow(Adw.ApplicationWindow):
         general.add(self.autostart)
         system.add(general)
         about = Adw.PreferencesGroup(title=self.t("О программе", "About"))
-        about.add(Adw.ActionRow(title="DeskTelemetry 0.1.3", subtitle=self.t(
+        about.add(Adw.ActionRow(title="DeskTelemetry 0.1.4", subtitle=self.t(
             "Создано для себя. Доступно каждому.", "Created for myself. Available to everyone.")))
         system.add(about)
 

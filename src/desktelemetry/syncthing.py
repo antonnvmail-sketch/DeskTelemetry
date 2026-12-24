@@ -201,6 +201,16 @@ def folder_state(get, folders, label, device, connected) -> tuple[str, int | Non
             return "Unavailable", None
         if status.get("state") != "idle" or status.get("needTotalItems") or status.get("receiveOnlyTotalItems"):
             return "Checking", None
+        # On a peer's first index, completion can report 100% while a file
+        # is still being sent. Only one outstanding item is needed to veto it.
+        try:
+            pending = get("db/remoteneed", folder=folder["id"], device=device, page=1, perpage=1)
+        except (OSError, ValueError):
+            return "Checking", None
+        if not isinstance(pending, dict) or not isinstance(pending.get("files"), list):
+            return "Checking", None
+        if pending["files"]:
+            return "Syncing", None
     return "Synced", None
 
 

@@ -125,6 +125,11 @@ start_renderer() {
         DESKTELEMETRY_TITLE="$title" DESKTELEMETRY_LOGO="$logo" DESKTELEMETRY_LOGO_FILE="$logo_file" \
         conky -c examples/conky/gnome-xwayland.conf &
     panel_pid=$!
+    start_input
+}
+
+start_input() {
+    input_retry_at=$((SECONDS + 5))
 
     if [[ ${DISPLAY:-} && -x /usr/bin/xwininfo ]]; then
         scale=$(LC_ALL=C awk -v size="$body_size" -v dpi="$meter_dpi" 'BEGIN {print size * dpi / (11 * 96)}')
@@ -141,6 +146,13 @@ while kill -0 "$collector_pid" 2>/dev/null && kill -0 "$panel_pid" 2>/dev/null; 
     if [[ "$current_header" != "$header_state" ]]; then
         stop_renderer
         start_renderer
+    elif [[ $sync_input_pid ]] && (( SECONDS >= input_retry_at )) &&
+        ! kill -0 "$sync_input_pid" 2>/dev/null; then
+        status=0
+        wait "$sync_input_pid" || status=$?
+        printf 'DeskTelemetry: input handler exited (%s), restarting\n' "$status" >&2
+        sync_input_pid=
+        start_input
     fi
     sleep 0.25
 done

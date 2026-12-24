@@ -11,7 +11,7 @@ isolated_dpkg() {
 }
 export PATH="$PATH:/usr/sbin"
 # A non-root test database needs payload ownership mapped to the test user.
-dpkg-deb -R dist/0.1.3/desktelemetry_0.1.3_all.deb "$root/tree"
+dpkg-deb -R dist/0.1.4/desktelemetry_0.1.4_all.deb "$root/tree"
 dpkg-deb -b "$root/tree" "$root/test.deb"
 if [[ -n ${1:-} ]]; then
     dpkg-deb -R "$1" "$root/old"
